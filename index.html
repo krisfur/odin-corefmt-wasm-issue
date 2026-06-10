@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-us">
+<head>
+	<meta charset="utf-8">
+	<title>fmt-wasm-repro</title>
+	<style>body { font: 14px monospace; background: #111; color: #eee; padding: 10px } #last { color: #f66 }</style>
+</head>
+<body>
+	<div id="last"></div>
+	<div id="live">starting…</div>
+	<script src="odin.js"></script>
+	<script>
+		const wmi = new odin.WasmMemoryInterface();
+		WebAssembly.instantiateStreaming(fetch("main.wasm"), odin.setupDefaultImports(wmi)).then((o) => {
+			const e = o.instance.exports;
+			wmi.setExports(e);
+			wmi.setMemory(e.memory);
+			e._start();
+
+			let frames = 0;
+			const t0 = performance.now();
+			// Previous run's last numbers, persisted each second so they survive the crash-reload.
+			try { const p = localStorage.getItem("repro"); if (p) last.textContent = "LAST RUN BEFORE RELOAD -> " + p; } catch {}
+			setInterval(() => {
+				const line = "t=" + ((performance.now() - t0) / 1000).toFixed(1) + "s" +
+					" frames=" + frames + " calls=" + e.calls() +
+					" heap=" + (e.memory.buffer.byteLength / 1048576).toFixed(1) + "MB";
+				live.textContent = line;
+				try { localStorage.setItem("repro", line); } catch {}
+			}, 1000);
+
+			(function loop() { frames++; e.step(); requestAnimationFrame(loop); })();
+		});
+	</script>
+</body>
+</html>
